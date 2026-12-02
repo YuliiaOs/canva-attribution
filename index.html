@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canva Attribution Tool</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="app-header">
+  <div>
+    <h1>🏷️ Canva Attribution Tool 💙💛</h1>
+    <p data-i18n="app.subtitle">Генерація ключових слів і назв для зображень перед завантаженням на Canva</p>
+  </div>
+  <div class="header-actions">
+    <div class="lang-switch" id="langSwitch" role="group" aria-label="Language">
+      <button type="button" class="lang-btn" id="langUa" data-lang="uk">UA</button>
+      <button type="button" class="lang-btn" id="langEn" data-lang="en">EN</button>
+    </div>
+    <button class="icon-btn" id="btnHelp" data-i18n-title="help.title" title="Як користуватися">❓</button>
+    <button class="icon-btn" id="btnSettings" data-i18n-title="settings.title" title="Налаштування">⚙️</button>
+  </div>
+</header>
+
+<main>
+
+  <div class="dropzone" id="dropzone">
+    <strong data-i18n="dropzone.cta">Натисніть, щоб додати файли</strong><span data-i18n="dropzone.rest"> або перетягніть сюди jpeg, png чи svg</span>
+    <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.svg" multiple hidden>
+  </div>
+
+  <div class="set-theme">
+    <label class="set-theme-label" for="setThemeInput" data-i18n="theme.label">Тема сету (необов'язково)</label>
+    <textarea id="setThemeInput" class="set-theme-input" rows="2" data-i18n-placeholder="theme.placeholder" placeholder="Наприклад: набір з українськими традиційними елементами — вишивка, рушники, віночки"></textarea>
+    <div class="set-theme-hint" data-i18n="theme.hint">AI враховуватиме це як загальний фон для всіх зображень, але головною лишається візуальна атрибуція кожної картинки.</div>
+  </div>
+
+  <div class="toolbar">
+    <label class="select-all">
+      <input type="checkbox" id="selectAllCheckbox">
+      <span id="selectionCount">Обрано: 0 / 0</span>
+    </label>
+    <button class="btn secondary" id="btnGenerate" data-i18n="toolbar.generate">✨ Згенерувати</button>
+    <button class="btn" id="btnSaveData" data-i18n="toolbar.save">💾 Зберегти дані</button>
+    <button class="btn ghost" id="btnCsv" data-i18n="toolbar.csv">📄 CSV для SVG</button>
+    <button class="btn ghost" id="btnZip" data-i18n="toolbar.zip">⬇ Завантажити (ZIP)</button>
+    <button class="btn danger" id="btnDeleteSelected" data-i18n="toolbar.delete">🗑 Видалити</button>
+    <span class="target-hint" id="targetHint">Оберіть зображення, щоб виконати дію</span>
+  </div>
+
+  <div class="bulk-toolbar">
+    <div class="bulk-heading" data-i18n="bulk.heading">Масові дії для обраних</div>
+    <div class="bulk-row">
+      <span class="bulk-label" data-i18n="bulk.titleLabel">Title</span>
+      <input type="text" id="bulkTitleInput" class="bulk-input" data-i18n-placeholder="bulk.titlePlaceholder" placeholder="Слово чи фраза...">
+      <button class="btn small secondary" id="bulkTitleAdd" data-i18n="bulk.addTitle">➕ Додати до Title</button>
+      <button class="btn small ghost" id="bulkTitleClear" data-i18n="bulk.clearTitle">🗑 Очистити Title</button>
+    </div>
+    <div class="bulk-row">
+      <span class="bulk-label" data-i18n="bulk.keywordsLabel">Keywords</span>
+      <input type="text" id="bulkKeywordsInput" class="bulk-input" data-i18n-placeholder="bulk.keywordsPlaceholder" placeholder="слово1, слово2...">
+      <button class="btn small secondary" id="bulkKeywordsAdd" data-i18n="bulk.addKeywords">➕ Додати ключові слова</button>
+      <button class="btn small ghost" id="bulkKeywordsClear" data-i18n="bulk.clearKeywords">🗑 Очистити Keywords</button>
+    </div>
+  </div>
+
+  <div class="progress-bar" id="progressBar" hidden>
+    <div class="progress-fill" id="progressFill"></div>
+    <div class="progress-label" id="progressLabel"></div>
+  </div>
+
+  <div class="empty-state" id="emptyState" data-i18n="emptyState.text">
+    Тут поки немає зображень. Додайте jpeg, png або svg файли вище.
+  </div>
+
+  <div class="cards" id="cardsContainer"></div>
+
+</main>
+
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal">
+    <h2 data-i18n="settings.modalTitle">Налаштування</h2>
+    <p class="hint" data-i18n="settings.hint">Ключ API зберігається лише у вашому браузері (localStorage) і надсилається напряму до Anthropic — більше нікуди.</p>
+
+    <div class="field">
+      <label for="apiKeyInput" data-i18n="settings.apiKeyLabel">Anthropic API-ключ</label>
+      <div class="api-key-row">
+        <input type="password" id="apiKeyInput" placeholder="sk-ant-...">
+        <button class="icon-btn" id="toggleApiKey" data-i18n-title="settings.toggleApiKeyTitle" title="Показати/сховати">👁</button>
+      </div>
+      <details class="api-key-help">
+        <summary data-i18n="settings.apiKeyHelpSummary">Не знаєте, де взяти ключ? Показати інструкцію</summary>
+        <ol>
+          <li data-i18n-html="settings.apiKeyHelpStep1">Перейдіть на <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> і зареєструйтесь або увійдіть.</li>
+          <li data-i18n-html="settings.apiKeyHelpStep2">Відкрийте розділ «API Keys» у бічному меню.</li>
+          <li data-i18n-html="settings.apiKeyHelpStep3">Натисніть «Create Key», дайте назву й скопіюйте значення — воно показується лише один раз.</li>
+          <li data-i18n-html="settings.apiKeyHelpStep4">У розділі «Billing» поповніть баланс — без цього ключ не працюватиме (API платний, оплата за фактичне використання).</li>
+          <li data-i18n-html="settings.apiKeyHelpStep5">Вставте скопійований ключ у поле вище.</li>
+        </ol>
+      </details>
+    </div>
+
+    <div class="field">
+      <label for="modelSelect" data-i18n="settings.modelLabel">Модель</label>
+      <select id="modelSelect">
+        <option value="claude-sonnet-5" data-i18n="settings.modelSonnet">Claude Sonnet 5 (рекомендовано)</option>
+        <option value="claude-opus-5" data-i18n="settings.modelOpus">Claude Opus 5 (точніше, повільніше/дорожче)</option>
+        <option value="claude-haiku-4-5-20251001" data-i18n="settings.modelHaiku">Claude Haiku 4.5 (швидше/дешевше)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="artistInput" data-i18n="settings.artistLabel">Ім'я автора / Artist (для CSV та метаданих)</label>
+      <input type="text" id="artistInput" data-i18n-placeholder="settings.artistPlaceholder" placeholder="Наприклад: Taras Shevchenko">
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn ghost" id="settingsClose" data-i18n="settings.cancel">Скасувати</button>
+      <button class="btn" id="settingsSave" data-i18n="settings.save">Зберегти</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="helpModal">
+  <div class="modal modal-wide">
+    <h2 data-i18n="help.modalTitle">Як користуватися інструментом</h2>
+    <ul class="help-list">
+      <li data-i18n-html="help.item1"><strong>1. Додайте файли.</strong> Перетягніть або оберіть jpeg, png чи svg у зону вгорі.</li>
+      <li data-i18n-html="help.item2"><strong>2. Тема сету і підказки для AI (необов'язково).</strong> Загальне поле «Тема сету» над кнопками — коротко про що весь набір: AI враховуватиме це як фон для кожної картинки, але головною лишається візуальна атрибуція. Поле над окремим зображенням — уточнення саме для цієї картинки (ракурс, контекст) і воно важливіше за загальну тему.</li>
+      <li data-i18n-html="help.item3"><strong>3. Оберіть файли чекбоксами.</strong> Це головне правило: усі кнопки дій (Згенерувати, Зберегти дані, CSV для SVG, Завантажити ZIP, Видалити) працюють <u>тільки</u> з тими файлами, які позначені чекбоксом. Нічого не обрано — жодна кнопка нічого не зробить. Чекбокс зверху біля «Обрано: X / Y» вибирає/знімає виділення з усіх одразу.</li>
+      <li data-i18n-html="help.item4"><strong>4. Згенерувати.</strong> AI аналізує зображення (і вашу підказку, якщо є) та підбирає Title (до 5 слів) і 20 ключових слів англійською за встановленими правилами атрибуції.</li>
+      <li data-i18n-html="help.item5"><strong>5. Відредагуйте вручну.</strong> Title і ключові слова можна змінювати як завгодно. Лічильники під полями показують, скільки слів уже введено (червоним — якщо забагато). Якщо дописати слово, яке вже є у списку, і поставити кому — дублікат зникне сам.</li>
+      <li data-i18n-html="help.item6"><strong>6. Зберегти дані.</strong> Записує Title/Keywords прямо у метадані файлу (XMP у SVG; XMP + IPTC у JPEG; XMP + текстові чанки у PNG). На картці з'являється кнопка «Завантажити».</li>
+      <li data-i18n-html="help.item7"><strong>7. CSV для SVG.</strong> Формує файл <code>canva-дата-час.csv</code> для завантаження на Canva — тільки для обраних SVG-файлів.</li>
+      <li data-i18n-html="help.item8"><strong>8. Завантажити (ZIP).</strong> Записує метадані в усі обрані файли та скачує їх одним архівом разом із CSV (якщо серед обраних є SVG).</li>
+      <li data-i18n-html="help.item9"><strong>9. Видалити.</strong> Прибирає обрані картки зі сторінки (з поточної сесії інструменту) — файлів на диску не торкається.</li>
+      <li data-i18n-html="help.itemSettings"><strong>⚙️ Налаштування.</strong> Тут додається Anthropic API-ключ (зберігається лише у вашому браузері й нікуди, крім Anthropic, не надсилається), обирається модель і вказується ім'я автора (Artist) для CSV та метаданих.</li>
+    </ul>
+    <div class="modal-footer">
+      <button class="btn" id="helpClose" data-i18n="help.close">Зрозуміло</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+<script src="lib/i18n.js"></script>
+<script src="lib/bytes.js"></script>
+<script src="lib/crc32.js"></script>
+<script src="lib/xmp.js"></script>
+<script src="lib/iptc.js"></script>
+<script src="lib/imageUtils.js"></script>
+<script src="lib/svgMeta.js"></script>
+<script src="lib/pngMeta.js"></script>
+<script src="lib/jpegMeta.js"></script>
+<script src="lib/csv.js"></script>
+<script src="lib/ai.js"></script>
+<script src="app.js"></script>
+
+</body>
+</html>
