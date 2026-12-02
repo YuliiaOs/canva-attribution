@@ -7,8 +7,18 @@ const state = {
     apiKey: '',
     model: 'claude-sonnet-5',
     artist: '',
+    // Prompt customization. promptRules === '' means "use the built-in default".
+    promptRules: '',
+    keywordCount: DEFAULT_KEYWORD_COUNT,
+    titleMax: DEFAULT_TITLE_MAX,
+    useBlocklist: true,
   },
 };
+
+function promptConfig() {
+  const s = state.settings;
+  return { rules: s.promptRules, keywordCount: s.keywordCount, titleMax: s.titleMax, useBlocklist: s.useBlocklist };
+}
 
 const els = {};
 
@@ -23,6 +33,8 @@ function init() {
     'bulkKeywordsInput', 'bulkKeywordsAdd', 'bulkKeywordsClear',
     'btnSettings', 'settingsModal', 'settingsClose', 'settingsSave',
     'apiKeyInput', 'toggleApiKey', 'modelSelect', 'artistInput',
+    'promptDetails', 'promptRulesInput', 'keywordCountInput', 'titleMaxInput',
+    'useBlocklistInput', 'promptReset',
     'btnHelp', 'helpModal', 'helpClose',
     'langSwitch', 'langUa', 'langEn',
     'toast', 'progressBar', 'progressFill', 'progressLabel',
@@ -42,26 +54,66 @@ function loadSettings() {
     state.settings.apiKey = localStorage.getItem('cat_apiKey') || '';
     state.settings.model = localStorage.getItem('cat_model') || 'claude-sonnet-5';
     state.settings.artist = localStorage.getItem('cat_artist') || '';
+    state.settings.promptRules = localStorage.getItem('cat_promptRules') || '';
+    state.settings.keywordCount = clampInt(localStorage.getItem('cat_keywordCount'), 1, 50, DEFAULT_KEYWORD_COUNT);
+    state.settings.titleMax = clampInt(localStorage.getItem('cat_titleMax'), 1, 15, DEFAULT_TITLE_MAX);
+    state.settings.useBlocklist = localStorage.getItem('cat_useBlocklist') !== '0';
   } catch (e) { /* localStorage unavailable */ }
-  els.apiKeyInput.value = state.settings.apiKey;
-  els.modelSelect.value = state.settings.model;
-  els.artistInput.value = state.settings.artist;
+  fillSettingsForm();
+}
+
+function fillSettingsForm() {
+  const s = state.settings;
+  els.apiKeyInput.value = s.apiKey;
+  els.modelSelect.value = s.model;
+  els.artistInput.value = s.artist;
+  els.promptRulesInput.value = s.promptRules || DEFAULT_PROMPT_RULES;
+  els.keywordCountInput.value = s.keywordCount;
+  els.titleMaxInput.value = s.titleMax;
+  els.useBlocklistInput.checked = s.useBlocklist;
 }
 
 function saveSettings() {
-  state.settings.apiKey = els.apiKeyInput.value.trim();
-  state.settings.model = els.modelSelect.value;
-  state.settings.artist = els.artistInput.value.trim();
+  const s = state.settings;
+  s.apiKey = els.apiKeyInput.value.trim();
+  s.model = els.modelSelect.value;
+  s.artist = els.artistInput.value.trim();
+  const rules = els.promptRulesInput.value.trim();
+  // Same as the default (or empty) -> store nothing, so future default
+  // improvements still apply for people who never customized it.
+  s.promptRules = (!rules || rules === DEFAULT_PROMPT_RULES.trim()) ? '' : els.promptRulesInput.value;
+  s.keywordCount = clampInt(els.keywordCountInput.value, 1, 50, DEFAULT_KEYWORD_COUNT);
+  s.titleMax = clampInt(els.titleMaxInput.value, 1, 15, DEFAULT_TITLE_MAX);
+  s.useBlocklist = els.useBlocklistInput.checked;
   try {
-    localStorage.setItem('cat_apiKey', state.settings.apiKey);
-    localStorage.setItem('cat_model', state.settings.model);
-    localStorage.setItem('cat_artist', state.settings.artist);
+    localStorage.setItem('cat_apiKey', s.apiKey);
+    localStorage.setItem('cat_model', s.model);
+    localStorage.setItem('cat_artist', s.artist);
+    localStorage.setItem('cat_promptRules', s.promptRules);
+    localStorage.setItem('cat_keywordCount', String(s.keywordCount));
+    localStorage.setItem('cat_titleMax', String(s.titleMax));
+    localStorage.setItem('cat_useBlocklist', s.useBlocklist ? '1' : '0');
   } catch (e) { /* ignore */ }
+  fillSettingsForm();
+  state.items.forEach((item) => {
+    applyCardTranslations(item);
+    updateTitleCount(item);
+    updateKeywordCount(item);
+  });
   closeSettings();
   showToast(t('toast.settingsSaved'));
 }
 
-function openSettings() { els.settingsModal.classList.add('open'); }
+/** Puts the built-in prompt back into the form (applied when the user saves). */
+function resetPromptToDefault() {
+  els.promptRulesInput.value = DEFAULT_PROMPT_RULES;
+  els.keywordCountInput.value = DEFAULT_KEYWORD_COUNT;
+  els.titleMaxInput.value = DEFAULT_TITLE_MAX;
+  els.useBlocklistInput.checked = true;
+  showToast(t('toast.promptReset'));
+}
+
+function openSettings() { fillSettingsForm(); els.settingsModal.classList.add('open'); }
 function closeSettings() { els.settingsModal.classList.remove('open'); }
 
 /* -------------------------------------------------------------------- toast */
@@ -81,6 +133,7 @@ function bindEvents() {
   els.btnSettings.addEventListener('click', openSettings);
   els.settingsClose.addEventListener('click', closeSettings);
   els.settingsSave.addEventListener('click', saveSettings);
+  els.promptReset.addEventListener('click', resetPromptToDefault);
   els.settingsModal.addEventListener('click', (e) => { if (e.target === els.settingsModal) closeSettings(); });
   els.toggleApiKey.addEventListener('click', () => {
     els.apiKeyInput.type = els.apiKeyInput.type === 'password' ? 'text' : 'password';
@@ -356,9 +409,9 @@ function applyCardTranslations(item) {
   item.els.hint.placeholder = t('card.hintPlaceholder');
   item.els.generateBtn.textContent = t('card.generate');
   item.els.download.textContent = t('card.download');
-  item.els.titleLabel.textContent = t('card.titleLabel');
+  item.els.titleLabel.textContent = t('card.titleLabel', { n: state.settings.titleMax });
   item.els.title.placeholder = t('card.titlePlaceholder');
-  item.els.keywordsLabel.textContent = t('card.keywordsLabel');
+  item.els.keywordsLabel.textContent = t('card.keywordsLabel', { n: state.settings.keywordCount });
   item.els.keywords.placeholder = t('card.keywordsPlaceholder');
 }
 
@@ -425,14 +478,16 @@ function addWordsToTitle(item, phrase) {
 
 function updateTitleCount(item) {
   const n = item.els.title.value.trim().split(/\s+/).filter(Boolean).length;
-  item.els.titleCount.textContent = `${n} / 5`;
-  item.els.titleCount.classList.toggle('over', n > 5);
+  const max = state.settings.titleMax;
+  item.els.titleCount.textContent = `${n} / ${max}`;
+  item.els.titleCount.classList.toggle('over', n > max);
 }
 
 function updateKeywordCount(item) {
   const n = item.keywords.length;
-  item.els.keywordCount.textContent = `${n} / 20`;
-  item.els.keywordCount.classList.toggle('over', n > 20);
+  const max = state.settings.keywordCount;
+  item.els.keywordCount.textContent = `${n} / ${max}`;
+  item.els.keywordCount.classList.toggle('over', n > max);
 }
 
 function updateCardStatus(item) {
@@ -511,11 +566,12 @@ async function generateForItem(item) {
       setTheme: els.setThemeInput.value,
       existingTitle,
       existingKeywords,
+      promptConfig: promptConfig(),
     });
     const existingTitleWords = existingTitle.split(/\s+/).filter(Boolean);
     const newTitleWords = (result.title || '').trim().split(/\s+/).filter(Boolean);
-    item.title = mergeWordLists(existingTitleWords, newTitleWords).slice(0, 5).join(' ');
-    item.keywords = dedupeKeywordList([...existingKeywords, ...result.keywords]).slice(0, 20);
+    item.title = mergeWordLists(existingTitleWords, newTitleWords).slice(0, state.settings.titleMax).join(' ');
+    item.keywords = dedupeKeywordList([...existingKeywords, ...result.keywords]).slice(0, state.settings.keywordCount);
     item.els.title.value = item.title;
     item.els.keywords.value = item.keywords.join(', ');
     updateTitleCount(item);

@@ -116,6 +116,27 @@
       <input type="text" id="artistInput" data-i18n-placeholder="settings.artistPlaceholder" placeholder="Наприклад: Taras Shevchenko">
     </div>
 
+    <details class="field prompt-settings" id="promptDetails">
+      <summary data-i18n="settings.promptSummary">Правила атрибуції (промпт для ШІ) — змінити під себе</summary>
+      <p class="hint" data-i18n-html="settings.promptHint">Це правила, за якими ШІ підбирає Title і ключові слова. Можна дописати свої слова, заборонити інші або змінити будь-яку вимогу. У тексті працюють підстановки <code>{COUNT}</code> (кількість ключових слів), <code>{TITLE_MAX}</code> (макс. слів у Title) і <code>{TITLE_EXTRA}</code> (слів у Title понад перші 3 ключові). Відповідь ШІ завжди мусить лишатись англійською.</p>
+      <div class="prompt-numbers">
+        <label>
+          <span data-i18n="settings.keywordCountLabel">Ключових слів</span>
+          <input type="number" id="keywordCountInput" min="1" max="50">
+        </label>
+        <label>
+          <span data-i18n="settings.titleMaxLabel">Макс. слів у Title</span>
+          <input type="number" id="titleMaxInput" min="1" max="15">
+        </label>
+      </div>
+      <textarea id="promptRulesInput" rows="12" spellcheck="false"></textarea>
+      <label class="check-row">
+        <input type="checkbox" id="useBlocklistInput">
+        <span data-i18n="settings.useBlocklistLabel">Додатково вирізати стандартний список заборонених слів з відповіді ШІ (vector, image, blood, alcohol тощо). Вимкніть, якщо ваші правила дозволяють такі слова.</span>
+      </label>
+      <button class="btn ghost small" id="promptReset" type="button" data-i18n="settings.promptReset">↺ Скинути до стандартних</button>
+    </details>
+
     <div class="modal-footer">
       <button class="btn ghost" id="settingsClose" data-i18n="settings.cancel">Скасувати</button>
       <button class="btn" id="settingsSave" data-i18n="settings.save">Зберегти</button>
@@ -136,7 +157,7 @@
       <li data-i18n-html="help.item7"><strong>7. CSV для SVG.</strong> Формує файл <code>canva-дата-час.csv</code> для завантаження на Canva — тільки для обраних SVG-файлів.</li>
       <li data-i18n-html="help.item8"><strong>8. Завантажити (ZIP).</strong> Записує метадані в усі обрані файли та скачує їх одним архівом разом із CSV (якщо серед обраних є SVG).</li>
       <li data-i18n-html="help.item9"><strong>9. Видалити.</strong> Прибирає обрані картки зі сторінки (з поточної сесії інструменту) — файлів на диску не торкається.</li>
-      <li data-i18n-html="help.itemSettings"><strong>⚙️ Налаштування.</strong> Тут додається Anthropic API-ключ (зберігається лише у вашому браузері й нікуди, крім Anthropic, не надсилається), обирається модель і вказується ім'я автора (Artist) для CSV та метаданих.</li>
+      <li data-i18n-html="help.itemSettings"><strong>⚙️ Налаштування.</strong> Тут додається Anthropic API-ключ (зберігається лише у вашому браузері й нікуди, крім Anthropic, не надсилається), обирається модель і вказується ім'я автора (Artist) для CSV та метаданих. Там же можна змінити правила атрибуції (промпт для ШІ), кількість ключових слів і довжину Title, а кнопка «Скинути до стандартних» повертає початкові правила.</li>
     </ul>
     <div class="modal-footer">
       <button class="btn" id="helpClose" data-i18n="help.close">Зрозуміло</button>
